@@ -23,10 +23,12 @@ class StudentBase(BaseModel):
             raise ValueError("must not be blank")
         return cleaned
 
-    @field_validator("email")
+    @field_validator("email", mode="before")
     @classmethod
-    def validate_email(cls, value: str) -> str:
-        """Check for a practical address shape without a runtime add-on."""
+    def strip_email(cls, value: str) -> str:
+        """Trim and validate a practical email address shape without an add-on."""
+        if not isinstance(value, str):
+            return value
         cleaned = value.strip()
         if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", cleaned):
             raise ValueError("must be a valid email address")

@@ -21,3 +21,10 @@ venv/
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+
+# Runtime logs and local test artifacts
+logs/
+*.log
+.env.save
+.env.*.save
+.coverage.*
