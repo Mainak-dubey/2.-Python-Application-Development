@@ -98,6 +98,42 @@ python -m uvicorn app.main:app --reload
 - Swagger UI: http://127.0.0.1:8000/docs
 - ReDoc: http://127.0.0.1:8000/redoc
 
+## Deploy on Render
+
+This repository is a standard Python web service; no Render-specific runtime dependency is needed. Render must start Uvicorn on all interfaces and use its injected `PORT`:
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT
+```
+
+### Render dashboard setup
+
+1. Push this project to a GitHub, GitLab, or Bitbucket repository you control. No deployment or Git push is performed from this project session.
+2. In the [Render Dashboard](https://dashboard.render.com/), choose **New → Web Service**, connect the Git provider, and select the repository and branch.
+3. Set **Runtime** to **Python 3**. Leave **Root Directory** blank for this repository.
+4. Set **Build Command** to `pip install -r requirements.txt`.
+5. Set **Start Command** to `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+6. Under **Environment Variables**, add `API_KEY`. Use Render's **Generate Value** option (or generate a long random key locally and paste it in Render). Do not add a real key to the repository or README.
+7. Optionally set `LOG_LEVEL` to `INFO`. Configure `DATABASE_URL` only if using the persistent-disk option below; otherwise the app's default SQLite file is used.
+8. Set **Health Check Path** to `/health` if the setting is shown, then create the web service and wait for the deploy to finish.
+9. Copy the service URL shown by Render, typically `https://<service-name>.onrender.com`. Check `<service-url>/health`, then open `<service-url>/docs`. Use the API key privately in Swagger's **Authorize** dialog for `/students` endpoints.
+
+Render deploys from the selected branch. To update the live service later, push changes to that branch or use Render's manual deploy controls. No database migration command is needed because the current app creates its tables at startup.
+
+### SQLite persistence on Render
+
+SQLite is suitable for a small single-instance demonstration, but Render's normal service filesystem is ephemeral. Without persistent storage, SQLite records can disappear after a restart, spin-down, or redeploy. Render Free web services do not support persistent disks, so do not use the default SQLite file there for records that must survive. Free services can also spin down when idle.
+
+To keep SQLite on Render, use a paid web service with a persistent disk mounted at `/var/data`, keep the service at one instance, and set this environment variable in Render:
+
+```text
+DATABASE_URL=sqlite:////var/data/students.db
+```
+
+Only files under the disk mount persist. A disk is attached to one service instance and limits scaling; disk-backed deploys can have downtime. For multi-instance use or stronger production database operations, use a managed database such as Render Postgres instead. This application currently does not include a PostgreSQL driver or migrations, so changing to Postgres requires a deliberate follow-up change and verification; it is not selected automatically here.
+
+The app reads `API_KEY` and `DATABASE_URL` from the process environment, which is the normal Render configuration path. Local `.env` loading remains available for development, and process variables take precedence.
+
 ## Authentication
 
 Send `X-API-Key: <your configured key>` on every `/students` request, including statistics. The key is never returned by an endpoint or written to logs. If no key is configured, protected requests return `503`. The public routes are `/`, `/health`, `/docs`, `/redoc`, and `/openapi.json`.
@@ -180,7 +216,7 @@ Tests use FastAPI `TestClient` (HTTPX) and a separate in-memory SQLite database.
 
 ## Security, limitations, and future work
 
-Keep `.env` private, use a strong API key, and use HTTPS if deployed behind a trusted production server. `.env`, SQLite files, caches, virtual environments, and logs are ignored. There is no rate limiting, user/role system, migration framework, or deployment configuration. Email validation checks a practical address shape, not mailbox ownership. Future work could add Alembic migrations, richer operational health checks, rate limits, and deployment automation.
+Keep `.env` private, use a strong API key, and use HTTPS if deployed behind a trusted production server. `.env`, SQLite files, caches, virtual environments, and logs are ignored. There is no rate limiting, user/role system, migration framework, or Render Blueprint manifest. Email validation checks a practical address shape, not mailbox ownership. Future work could add Alembic migrations, richer operational health checks, rate limits, and deployment automation.
 
 ## Author and internship context
 
